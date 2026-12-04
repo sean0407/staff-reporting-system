@@ -39,7 +39,6 @@ index.html
 ├── lib/
 │   └── sheets.js
 ├── index.html
-├── pricing.html
 ├── vercel.json
 ├── package.json
 └── .env.example

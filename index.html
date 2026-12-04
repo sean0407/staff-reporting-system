@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>駐點人員回報系統</title>
-    <!-- Barcode Scanner Library -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <!-- Poppins Font -->
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -219,40 +217,6 @@
             padding: 12px 16px;
         }
         
-        .scanner-container {
-            display: none;
-            margin-bottom: 15px;
-        }
-        
-        .scanner-container.active {
-            display: block;
-        }
-        
-        #scanner-wrapper {
-            width: 100%;
-            border-radius: 10px;
-            overflow: hidden;
-            background: #000;
-        }
-        
-        #reader {
-            width: 100%;
-        }
-        
-        .scanner-close {
-            display: block;
-            width: 100%;
-            padding: 12px;
-            background: rgba(255,107,107,0.2);
-            border: none;
-            color: var(--danger);
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            margin-top: 10px;
-            border-radius: 8px;
-        }
-        
         .product-info {
             background: #f9fafb;
             border: 1px solid #e5e7eb;
@@ -275,6 +239,8 @@
         .product-info .info-row {
             display: flex;
             justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
             padding: 6px 0;
             border-bottom: 1px solid #e5e7eb;
             font-size: 13px;
@@ -286,11 +252,94 @@
         
         .product-info .info-label {
             color: #6b7280;
+            flex-shrink: 0;
+            white-space: nowrap;
         }
         
         .product-info .info-value {
             color: #1f2937;
             font-weight: 500;
+            min-width: 0;
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        .history-delete {
+            min-height: 44px;
+            min-width: 64px;
+            padding: 0 14px;
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .admin-summary {
+            margin: 15px 0;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            background: #f9fafb;
+            font-size: 14px;
+        }
+
+        .admin-summary h4 {
+            margin: 0 0 8px;
+            font-size: 14px;
+            color: #1f2937;
+        }
+
+        .admin-summary table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .admin-summary td {
+            padding: 6px 0;
+            border-bottom: 1px solid #e5e7eb;
+            vertical-align: top;
+        }
+
+        .admin-summary td.num {
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            padding-left: 8px;
+        }
+
+        .admin-summary .missing {
+            color: #000;
+            line-height: 1.7;
+        }
+
+        .success-detail {
+            margin: 16px auto 0;
+            max-width: 360px;
+            text-align: left;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 14px;
+        }
+
+        .success-detail div {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 4px 0;
+        }
+
+        .success-detail span:first-child {
+            color: #6b7280;
+            flex-shrink: 0;
+        }
+
+        .success-detail span:last-child {
+            text-align: right;
+            overflow-wrap: anywhere;
         }
         
         #reportForm {
@@ -359,7 +408,7 @@
         }
         
         .logout-btn {
-            position: fixed;
+            position: absolute;
             top: 15px;
             right: 15px;
             background: #fee2e2;
@@ -436,18 +485,24 @@
         
         <!-- Login Form -->
         <div class="card" id="loginForm">
-            <div class="card-title">
+            <div class="card-title" id="loginTitle">
                 Please Login
             </div>
             <p id="dailyLogoutNotice" role="status" style="display:none;margin-bottom:16px;padding:12px;border:1px solid #d97706;border-radius:10px;background:#fef3c7;color:#000;font-size:14px;line-height:1.6;">每天凌晨 3:00 會自動登出，請確認今天的姓名和門市後重新登入。</p>
             
             <div class="form-group">
-                <label>姓名 Name</label>
-                <input type="text" id="loginName" placeholder="請輸入您的姓名" maxlength="100">
+                <label for="loginName" id="loginNameLabel">姓名 Name</label>
+                <input type="text" id="loginName" placeholder="請輸入您的姓名" maxlength="100" autocomplete="off">
+            </div>
+
+            <div class="form-group" id="adminPasswordGroup" style="display:none;">
+                <label for="adminPassword">密碼 Password</label>
+                <input type="password" id="adminPassword" placeholder="請輸入密碼" autocomplete="off">
             </div>
             
-            <div class="form-group">
-                <label>店名 Store</label>
+            <div class="form-group" id="storeGroup">
+                <label for="loginStore">店名 Store</label>
+                <input type="search" id="storeSearch" placeholder="輸入關鍵字找門市" autocomplete="off" style="margin-bottom:8px;">
                 <select id="loginStore">
                     <option value="">載入中...</option>
                 </select>
@@ -463,7 +518,7 @@
             <!-- Daily Sales Summary -->
             <div id="dailySales" style="display:none;background:linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);border-radius:12px;padding:15px;margin-bottom:15px;text-align:center;color:#fff;">
                 <div id="storeAverageBlock" style="display:none;border-bottom:1px solid rgba(255,255,255,0.28);padding-bottom:10px;margin-bottom:10px;">
-                    <div style="font-size:12px;opacity:0.9;" id="storeTargetLabel">門市平均業績 Store Average/日</div>
+                    <div style="font-size:12px;opacity:0.9;" id="storeTargetLabel">門市週末日均 Weekend Avg/日</div>
                     <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
                         <div style="font-size:22px;font-weight:900;" id="storeAverageAmount">$0</div>
                         <button type="button" id="adminTargetEditBtn" onclick="editAdminDailyTarget()" aria-label="更新目標" style="display:none;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid rgba(255,255,255,0.34);border-radius:50%;background:rgba(255,255,255,0.14);color:#fff;cursor:pointer;padding:0;">
@@ -496,14 +551,6 @@
             <!-- Product Report Section -->
             <div id="productReportSection">
             
-            <!-- Barcode Scanner -->
-            <div class="scanner-container" id="scannerContainer">
-                <div id="scanner-wrapper">
-                    <div id="reader"></div>
-                </div>
-                <button class="scanner-close" onclick="stopScanner()">關閉掃描器</button>
-            </div>
-            
             <!-- Product Search -->
             <div class="form-group">
                 <label for="productPN">產品 PN 或品名</label>
@@ -531,7 +578,7 @@
                     <span class="info-label">產品名稱</span>
                     <span class="info-value" id="infoName">-</span>
                 </div>
-                <div class="info-row">
+                <div class="info-row" id="infoSpecRow">
                     <span class="info-label">規格</span>
                     <span class="info-value" id="infoSpec">-</span>
                 </div>
@@ -579,6 +626,7 @@
                 <div class="icon" style="font-size:48px;">&#10004;</div>
                 <h3>Success! 回報成功！</h3>
                 <p>您的回報已送出，感謝您的協助！</p>
+                <div class="success-detail" id="successDetail" style="display:none;"></div>
                 <button class="btn btn-primary" style="margin-top:20px" onclick="resetForm()">
                     Continue 繼續回報
                 </button>
@@ -613,7 +661,6 @@
         
         // ==================== State ====================
         let currentUser = null;
-        let html5QrCode = null;
         let selectedProduct = null;
         let reportHistory = [];
         let productsCache = [];
@@ -688,52 +735,89 @@
             });
             document.getElementById('historyList').addEventListener('click', event => {
                 const btn = event.target.closest('button[data-report-id]');
-                if (btn) deleteReportById(btn.dataset.reportId, btn.dataset.name, btn.dataset.store);
+                if (btn) deleteReportById(btn.dataset.reportId, btn.dataset.name, btn.dataset.store, btn.dataset.label);
             });
 
+            setupLoginEntry();
+            document.getElementById('storeSearch').addEventListener('input', renderStoreOptions);
             checkLoginStatus();
             loadStores(); // 載入門市清單
             loadProductsFromSheet().catch(err => console.log('Products load error:', err));
         });
         
+        // 督導從 /admin 登入，帳號密碼都是 Admin。只是避免一般人誤進督導畫面，不是真正的權限控管。
+        const IS_ADMIN_ENTRY = location.pathname.replace(/\/+$/, '') === '/admin';
+        const ADMIN_ACCOUNT = 'Admin';
+        const ADMIN_PASSWORD = 'Admin';
+        // 目前營業中的門市（後端已排除已關店與 Admin），督導畫面算「還沒回報的門市」也用這份
+        let storeList = [];
+
+        function setupLoginEntry() {
+            if (!IS_ADMIN_ENTRY) return;
+            document.getElementById('loginTitle').textContent = '督導登入 Admin Login';
+            document.getElementById('loginNameLabel').textContent = '帳號 Account';
+            document.getElementById('loginName').placeholder = '請輸入帳號';
+            document.getElementById('adminPasswordGroup').style.display = 'block';
+            document.getElementById('storeGroup').style.display = 'none';
+        }
+
+        function renderStoreOptions() {
+            const select = document.getElementById('loginStore');
+            const keyword = document.getElementById('storeSearch').value.trim().toUpperCase();
+            const current = select.value;
+            const matches = storeList.filter(store => !keyword || store.toUpperCase().includes(keyword));
+            select.innerHTML = '';
+            const first = document.createElement('option');
+            first.value = '';
+            first.textContent = storeList.length === 0
+                ? '門市清單載入失敗，請重新整理'
+                : (matches.length ? `請選擇門市（${matches.length} 間）` : '找不到符合的門市');
+            select.appendChild(first);
+            matches.forEach(store => {
+                const option = document.createElement('option');
+                option.value = store;
+                option.textContent = store;
+                select.appendChild(option);
+            });
+            if (matches.includes(current)) select.value = current;
+            else if (keyword && matches.length === 1) select.value = matches[0];
+        }
+
         // 載入門市清單
         async function loadStores() {
             try {
                 const response = await fetch(GOOGLE_SHEETS_CONFIG.storesUrl, { cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const stores = await response.json();
-                
-                const select = document.getElementById('loginStore');
-                select.innerHTML = '<option value="">請選擇門市</option>';
-                
-                if (Array.isArray(stores)) {
-                    stores.forEach(store => {
-                        const option = document.createElement('option');
-                        option.value = store;
-                        option.textContent = store;
-                        select.appendChild(option);
-                    });
-                }
-                
+                storeList = Array.isArray(stores) ? stores.filter(s => typeof s === 'string' && s) : [];
             } catch (err) {
                 console.log('Failed to load stores:', err);
+                storeList = [];
             }
+            renderStoreOptions();
+            // 督導畫面已開著時，門市清單晚到也要補算「還沒回報的門市」
+            if (currentUser && currentUser.isAdmin) renderAdminSummary();
         }
         
         // ==================== Login ====================
         function login() {
-            console.log('Login function called');
-            const name = document.getElementById('loginName').value.trim();
-            const store = document.getElementById('loginStore').value.trim();
-            
-            if (!name || !store) {
-                alert('請輸入姓名和店名！');
+            let name = document.getElementById('loginName').value.trim();
+            let store = document.getElementById('loginStore').value.trim();
+            let isAdmin = false;
+
+            if (IS_ADMIN_ENTRY) {
+                const password = document.getElementById('adminPassword').value;
+                if (name !== ADMIN_ACCOUNT || password !== ADMIN_PASSWORD) {
+                    alert('帳號或密碼不正確。');
+                    return;
+                }
+                name = 'Admin';
+                store = 'Admin';
+                isAdmin = true;
+            } else if (!name || !store) {
+                alert('請輸入姓名，並選擇今天所在的門市。');
                 return;
             }
-            
-            console.log('Login data:', name, store);
-            
-            // 檢查是否為 Admin
-            const isAdmin = (name === 'Admin' && store === 'Admin');
             
             currentUser = {
                 name: name,
@@ -743,10 +827,10 @@
             };
             
             localStorage.setItem('staffReport_user', JSON.stringify(currentUser));
+            document.getElementById('adminPassword').value = '';
             restorePendingReport();
             loadHistory();
             showMainForm();
-            console.log('Login completed, isAdmin:', isAdmin);
         }
         
         // ==================== 每日 03:00（台北）強制登出 ====================
@@ -813,7 +897,8 @@
         function checkLoginStatus() {
             const saved = readSavedUser();
             if (saved && isLoginExpired(saved)) removeExpiredLogin();
-            if (saved && !isLoginExpired(saved)) {
+            const roleMatches = saved && Boolean(saved.isAdmin) === IS_ADMIN_ENTRY;
+            if (saved && !isLoginExpired(saved) && roleMatches) {
                 currentUser = saved;
                 restorePendingReport();
                 // 保留登入資訊，顯示主要表單並載入歷史記錄
@@ -859,6 +944,8 @@
             if (existingBtn) existingBtn.remove();
             const existingClearBtn = document.getElementById('adminClearBtn');
             if (existingClearBtn) existingClearBtn.remove();
+            const existingSummary = document.getElementById('adminSummary');
+            if (existingSummary) existingSummary.remove();
             
             if (currentUser.isAdmin) {
                 const btn = document.createElement('button');
@@ -876,24 +963,25 @@
                 clearBtn.innerHTML = 'Clear All 清除全部';
                 clearBtn.onclick = clearAllReports;
 
+                // 下載放在上方；清除全部放到整頁最下方，和下載分開，避免誤按
+                const summary = document.createElement('div');
+                summary.id = 'adminSummary';
+                summary.className = 'admin-summary';
                 const dailySales = document.getElementById('dailySales');
-                if (dailySales) {
-                    dailySales.parentNode.insertBefore(btn, dailySales.nextSibling);
-                    btn.parentNode.insertBefore(clearBtn, btn.nextSibling);
-                } else {
-                    document.getElementById('reportForm').appendChild(btn);
-                    document.getElementById('reportForm').appendChild(clearBtn);
-                }
+                dailySales.parentNode.insertBefore(btn, dailySales.nextSibling);
+                btn.parentNode.insertBefore(summary, btn.nextSibling);
+                renderAdminSummary();
+                clearBtn.style.marginTop = '32px';
+                document.getElementById('reportForm').appendChild(clearBtn);
             }
             
             // Load daily sales
             loadDailySales();
             
-            // Admin: 隱藏產品回報表單
-            if (currentUser.isAdmin) {
-                document.getElementById('productReportSection').style.display = 'none';
-                document.getElementById('productReportTitle').style.display = 'none';
-            }
+            // Admin 隱藏產品回報表單；一般人員一律顯示（同一頁先登入過督導也要恢復）
+            const reportDisplay = currentUser.isAdmin ? 'none' : '';
+            document.getElementById('productReportSection').style.display = reportDisplay;
+            document.getElementById('productReportTitle').style.display = reportDisplay;
         }
         
         // Admin 匯出功能 - 下載 Excel
@@ -909,6 +997,23 @@
                 return `"${text.replace(/"/g, '""')}"`;
             }
             return text;
+        }
+
+        // 台北時間今天是不是週六、週日
+        function isTaipeiWeekend(date = new Date()) {
+            const day = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', weekday: 'short' }).format(date);
+            return day === 'Sat' || day === 'Sun';
+        }
+
+        // 只取「時:分」（台北時間）；解析不了就原樣顯示
+        function formatClock(value) {
+            const text = String(value || '');
+            const match = text.match(/(\d{1,2}:\d{2})(?::\d{2})?(?:[+-]\d{2}:?\d{2}|Z)?$/);
+            const date = new Date(text);
+            if (!Number.isNaN(date.getTime()) && /T\d{2}:\d{2}/.test(text)) {
+                return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
+            }
+            return match ? match[1] : text;
         }
 
         function getTaipeiDateString() {
@@ -961,10 +1066,54 @@
             URL.revokeObjectURL(url);
         }
 
+        // 督導畫面：各門市今日筆數與營業額，以及今天還沒回報的門市
+        function renderAdminSummary() {
+            const box = document.getElementById('adminSummary');
+            if (!box) return;
+            if (!dailyReportsLoaded) {
+                box.innerHTML = '<p>今日資料讀取中…</p>';
+                return;
+            }
+            const byStore = new Map();
+            dailyReportsData.forEach(r => {
+                const key = String(r.store || '');
+                const item = byStore.get(key) || { count: 0, amount: 0 };
+                const price = Number.parseFloat(String(r.price || '').replace(/[^0-9.]/g, '')) || 0;
+                if (price > 0) {
+                    item.count += 1;
+                    item.amount += price;
+                }
+                byStore.set(key, item);
+            });
+            const rows = [...byStore.entries()].sort((a, b) => b[1].amount - a[1].amount);
+            const missing = storeList.filter(store => !byStore.has(store));
+            const rowsHtml = rows.length
+                ? rows.map(([store, v]) => `<tr><td>${escapeHtml(store)}</td><td class="num">${v.count} 筆</td><td class="num">$${v.amount.toLocaleString()}</td></tr>`).join('')
+                : '<tr><td>今天還沒有任何回報</td></tr>';
+            const missingHtml = storeList.length === 0
+                ? '門市清單沒有載入，無法判斷。'
+                : (missing.length ? missing.map(escapeHtml).join('、') : '全部門市都有回報。');
+            box.innerHTML = `
+                <h4>各門市今日回報（${rows.length} 間）</h4>
+                <table>${rowsHtml}</table>
+                <h4 style="margin-top:14px;">今天還沒回報的門市（${storeList.length ? missing.length : '-'} 間）</h4>
+                <p class="missing">${missingHtml}</p>
+            `;
+        }
+
         // Admin 清除今日銷售資料
         async function clearAllReports() {
             if (isClearingReports) return;
-            if (!confirm('確定要清除今日銷售資料嗎？此操作無法復原！')) {
+            const total = dailyReportsData ? dailyReportsData.length : 0;
+            if (total === 0) {
+                alert('沒有資料可清除');
+                return;
+            }
+            // 要打字確認，避免誤按就清掉全部人的資料
+            const typed = prompt(`即將刪除今天全部 ${total} 筆回報，所有門市都會受影響，刪除後無法復原。\n\n確定要刪除，請輸入「清除」：`);
+            if (typed === null) return;
+            if (typed.trim() !== '清除') {
+                alert('輸入不符，沒有刪除任何資料。');
                 return;
             }
             // 確認視窗可能開著跨過 03:00，所以按下確定後才檢查
@@ -1027,8 +1176,9 @@
         }
 
         // 單筆刪除
-        async function deleteReportById(reportId, reportName, reportStore) {
-            if (!confirm('確定要刪除這筆資料嗎？')) {
+        async function deleteReportById(reportId, reportName, reportStore, reportLabel) {
+            const what = reportLabel ? `\n\n${reportLabel}` : '';
+            if (!confirm(`確定要刪除這筆回報嗎？刪除後無法復原。${what}`)) {
                 return;
             }
             if (enforceDailyLogout()) return;
@@ -1115,12 +1265,16 @@
                     const rewardTotal = data.rewardTotal || 0;
                     const storeAverage = data.storeAverage && data.storeAverage.amount ? data.storeAverage.amount : 0;
                     const targetAmount = currentUser && currentUser.isAdmin ? getAdminDailyTarget() : storeAverage;
+                    // 門市平均是「週末日均」，平日拿來比會偏低，所以一般人員平日不算達成率
+                    const weekdayNoRate = !(currentUser && currentUser.isAdmin) && !isTaipeiWeekend();
                     document.getElementById('totalSalesAmount').textContent = '$' + totalAmount.toLocaleString();
                     document.getElementById('totalSalesCount').textContent = data.count + '筆成交';
                     document.getElementById('dailyRewardAmount').textContent = '$' + rewardTotal.toLocaleString();
-                    document.getElementById('achievementRate').textContent = targetAmount
-                        ? ((totalAmount / targetAmount) * 100).toFixed(1).replace('.0', '') + '%'
-                        : '--';
+                    document.getElementById('achievementRate').textContent = weekdayNoRate
+                        ? '平日不計'
+                        : targetAmount
+                            ? ((totalAmount / targetAmount) * 100).toFixed(1).replace('.0', '') + '%'
+                            : '--';
 
                     const storeAverageBlock = document.getElementById('storeAverageBlock');
                     const storeAverageAmount = document.getElementById('storeAverageAmount');
@@ -1133,7 +1287,9 @@
                         adminTargetEditBtn.style.display = 'inline-flex';
                         storeAverageBlock.style.display = 'block';
                     } else if (storeAverage) {
-                        storeTargetLabel.textContent = '門市平均業績 Store Average/日';
+                        storeTargetLabel.textContent = weekdayNoRate
+                            ? '門市週末日均 Weekend Avg/日（平日僅供參考）'
+                            : '門市週末日均 Weekend Avg/日';
                         storeAverageAmount.textContent = '$' + storeAverage.toLocaleString();
                         adminTargetEditBtn.style.display = 'none';
                         storeAverageBlock.style.display = 'block';
@@ -1157,6 +1313,7 @@
                     
                     // 更新歷史記錄顯示
                     loadHistory();
+                    if (currentUser && currentUser.isAdmin) renderAdminSummary();
                 }
             } catch (err) {
                 console.log('Daily sales load error:', err);
@@ -1218,41 +1375,13 @@
             document.getElementById('infoPN').textContent = product.pn;
             document.getElementById('infoName').textContent = product.name;
             document.getElementById('infoSpec').textContent = product.spec;
+            // 規格與類別相同時只顯示類別
+            document.getElementById('infoSpecRow').style.display =
+                String(product.spec || '') === String(product.category || '') ? 'none' : 'flex';
             document.getElementById('infoCategory').textContent = product.category;
             document.getElementById('infoPrice').textContent = product.price || '-';
             document.getElementById('infoReward').textContent = product.reward || '-';
             document.getElementById('productInfo').classList.add('show');
-        }
-        
-        // ==================== Barcode Scanner (html5-qrcode) ====================
-        function startScanner() {
-            document.getElementById('scannerContainer').classList.add('active');
-            
-            html5QrCode = new Html5Qrcode("reader");
-            
-            const config = { 
-                fps: 10,
-                qrbox: { width: 250, height: 150 },
-                aspectRatio: 1.777
-            };
-            
-            html5QrCode.start(
-                { facingMode: "environment" },
-                config,
-                onScanSuccess,
-                onScanFailure
-            ).catch(err => {
-                alert('無法開啟相機，請確保已授予權限！');
-                stopScanner();
-            });
-        }
-        
-        function onScanSuccess(decodedText, decodedResult) {
-            // 送出處理中不換產品，畫面要和實際送出的內容一致
-            if (isSubmittingReport) return;
-            document.getElementById('productPN').value = decodedText;
-            stopScanner();
-            searchProduct();
         }
         
         // ==================== Real-time Search ====================
@@ -1353,22 +1482,6 @@
             
             allProductsDiv.innerHTML = html;
             allProductsDiv.style.display = 'block';
-        }
-        
-        function onScanFailure(error) {
-            // Scanning continues...
-        }
-        
-        function stopScanner() {
-            if (html5QrCode) {
-                html5QrCode.stop().then(() => {
-                    html5QrCode = null;
-                }).catch(err => {
-                    console.log(err);
-                    html5QrCode = null;
-                });
-            }
-            document.getElementById('scannerContainer').classList.remove('active');
         }
         
         // ==================== Submit Report ====================
@@ -1541,6 +1654,7 @@
                 }
             }
 
+            renderSuccessDetail(savedReport);
             document.getElementById('reportForm').classList.remove('active');
             document.getElementById('successResult').classList.remove('hidden');
 
@@ -1550,6 +1664,31 @@
                 console.warn('History render failed:', historyErr);
             }
             loadDailySales();
+        }
+
+        // 金額只取數字再加貨幣符號，避免 Sheet 裡本來就有符號時重複
+        function formatMoney(value) {
+            const amount = Number.parseFloat(String(value || '').replace(/[^0-9.]/g, '')) || 0;
+            return '$' + amount.toLocaleString();
+        }
+
+        // 成功畫面列出剛剛送出的內容，當場可以核對
+        function renderSuccessDetail(report) {
+            const box = document.getElementById('successDetail');
+            if (!report) {
+                box.style.display = 'none';
+                return;
+            }
+            const rows = [
+                ['商品', `${report.productPN || ''} ${report.productName || ''}`.trim()],
+                ['價格', hasSalePrice(report.price) ? formatMoney(report.price) : '沒有價格，不計入營業額'],
+                ['台獎', hasSalePrice(report.reward) ? formatMoney(report.reward) : '-'],
+            ];
+            if (report.note && report.note !== '-') rows.push(['備註', report.note]);
+            box.innerHTML = rows
+                .map(([label, value]) => `<div><span>${escapeHtml(label)}</span><span>${escapeHtml(value)}</span></div>`)
+                .join('');
+            box.style.display = 'block';
         }
 
         // 確認「沒收到結果的上一筆」是否已寫入：found／missing／unknown
@@ -1630,7 +1769,7 @@
                         id: r.id,
                         pn: r.productPN,
                         productName: r.productName,
-                        timestamp: '剛剛送出',
+                        timestamp: r.timestamp || r.date || '',
                         name: r.userName,
                         store: r.storeName,
                         note: r.note,
@@ -1638,19 +1777,21 @@
                     }));
                 let html = '';
                 [...pendingDisplay, ...dailyReportsData].forEach((r, index) => {
+                    const clock = formatClock(r.time || r.timestamp);
+                    const deleteLabel = `${r.pn || ''} ${r.productName || ''}（${clock}）`;
                     const deleteBtn = currentUser ?
-                        `<button type="button" data-report-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" data-store="${escapeHtml(r.store)}" style="background:#fee2e2;border:1px solid #fecaca;color:#dc2626;padding:4px 10px;border-radius:6px;font-size:11px;cursor:pointer;">Delete</button>` : '';
+                        `<button type="button" class="history-delete" data-report-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" data-store="${escapeHtml(r.store)}" data-label="${escapeHtml(deleteLabel)}">刪除</button>` : '';
 
                     html += `
                         <div class="history-item">
                             <div class="header">
                                 <span class="pn">${escapeHtml(r.pn)} - ${escapeHtml(r.productName)}</span>
-                                <span class="time">${escapeHtml(r.timestamp)}</span>
+                                <span class="time">${escapeHtml(clock)}</span>
                             </div>
                             <div style="font-size:12px;color:#6b7280;margin:5px 0;">${escapeHtml(r.name)} | ${escapeHtml(r.store)}</div>
                             <div style="font-size:12px;color:#6b7280;margin:5px 0;">台獎：${escapeHtml(r.reward || '-')}</div>
                             <div style="display:flex;justify-content:space-between;align-items:center;">
-                                ${r.note ? `<div class="note">${escapeHtml(r.note)}</div>` : '<div></div>'}
+                                ${r.note && r.note !== '-' ? `<div class="note">${escapeHtml(r.note)}</div>` : '<div></div>'}
                                 ${deleteBtn}
                             </div>
                         </div>
@@ -1706,7 +1847,7 @@
                             <div class="history-item">
                                 <div class="header">
                                     <span class="pn">${escapeHtml(r.productPN || r.pn || '')} - ${escapeHtml(r.productName || r.name || '')}</span>
-                                    <span class="time">${escapeHtml(r.timestamp || r.date || '')}</span>
+                                    <span class="time">${escapeHtml(formatClock(r.timestamp || r.date || ''))}</span>
                                 </div>
                                 <div style="font-size:12px;color:#888;margin:5px 0;">${escapeHtml(r.userName || r.name || '')} | ${escapeHtml(r.storeName || r.store || '')}</div>
                                 <div style="font-size:12px;color:#888;margin:5px 0;">台獎：${escapeHtml(r.reward || '-')}</div>
