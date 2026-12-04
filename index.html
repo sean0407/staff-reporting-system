@@ -439,6 +439,7 @@
             <div class="card-title">
                 Please Login
             </div>
+            <p id="dailyLogoutNotice" role="status" style="display:none;margin-bottom:16px;padding:12px;border:1px solid #d97706;border-radius:10px;background:#fef3c7;color:#000;font-size:14px;line-height:1.6;">每天凌晨 3:00 會自動登出，請確認今天的姓名和門市後重新登入。</p>
             
             <div class="form-group">
                 <label>姓名 Name</label>
@@ -505,8 +506,8 @@
             
             <!-- Product Search -->
             <div class="form-group">
-                <label>產品 PN 碼</label>
-                <input type="text" id="productPN" placeholder="請輸入 PN 碼" oninput="searchProductsRealTime()">
+                <label for="productPN">產品 PN 或品名</label>
+                <input type="text" id="productPN" placeholder="輸入 PN 或品名，再點選商品" autocomplete="off" oninput="searchProductsRealTime()">
                 
                 <!-- Real-time Search Results -->
                 <div id="searchResults" style="display:none;max-height:200px;overflow-y:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px;margin-top:5px;"></div>
@@ -546,6 +547,7 @@
                     <span class="info-label">台獎</span>
                     <span class="info-value" id="infoReward">-</span>
                 </div>
+                <p id="noPriceNotice" role="alert" style="display:none;margin-top:12px;padding:12px;border:1px solid #d97706;border-radius:10px;background:#fef3c7;color:#000;font-size:14px;line-height:1.6;">這個商品沒有價格，送出後不會算進營業額和成交筆數。請通知 Admin 補上價格。</p>
             </div>
             
             <!-- Report Details -->
@@ -747,10 +749,72 @@
             console.log('Login completed, isAdmin:', isAdmin);
         }
         
+        // ==================== 每日 03:00（台北）強制登出 ====================
+        const DAILY_LOGOUT_HOUR = 3;
+        const DAILY_LOGOUT_NOTICE_KEY = 'staffReport_dailyLogout';
+        const HOUR_MS = 60 * 60 * 1000;
+        let dailyLogoutReloading = false;
+        // Clear All 逐筆刪除中，不能被自動登出打斷
+        let isClearingReports = false;
+
+        // 最近一次台北 03:00 的時間點（毫秒）；台北固定 UTC+8，不受手機時區影響
+        function lastDailyLogoutMs(nowMs) {
+            const offset = (8 - DAILY_LOGOUT_HOUR) * HOUR_MS;
+            const day = 24 * HOUR_MS;
+            return Math.floor((nowMs + offset) / day) * day - offset;
+        }
+
+        // 登入時間早於最近一次 03:00、缺少、或明顯在未來（手機時間被調過）都算過期
+        function isLoginExpired(user, nowMs = Date.now()) {
+            const loginMs = user ? Date.parse(user.loginTime) : NaN;
+            if (Number.isNaN(loginMs)) return true;
+            return loginMs < lastDailyLogoutMs(nowMs) || loginMs > nowMs + 10 * 60 * 1000;
+        }
+
+        function readSavedUser() {
+            try {
+                const user = JSON.parse(localStorage.getItem('staffReport_user'));
+                return user && typeof user === 'object' && user.name && user.store ? user : null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        // 清掉過期的登入；別的分頁剛重新登入的不動
+        function removeExpiredLogin() {
+            const saved = readSavedUser();
+            if (saved && !isLoginExpired(saved)) return;
+            try {
+                localStorage.removeItem('staffReport_user');
+                sessionStorage.setItem(DAILY_LOGOUT_NOTICE_KEY, '1');
+            } catch (err) {
+                console.warn('Expired login cleanup failed:', err);
+            }
+        }
+
+        // 回傳 true 表示已登出並重新載入；待確認的回報留在 sessionStorage，同一人再登入會接回
+        function enforceDailyLogout() {
+            if (dailyLogoutReloading) return true;
+            if (!currentUser || isSubmittingReport || isClearingReports || !isLoginExpired(currentUser)) return false;
+            dailyLogoutReloading = true;
+            removeExpiredLogin();
+            location.reload();
+            return true;
+        }
+
+        // 頁面一直開著、從背景切回來、上一頁返回，都要檢查
+        setInterval(enforceDailyLogout, 30 * 1000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) enforceDailyLogout();
+        });
+        window.addEventListener('pageshow', enforceDailyLogout);
+        window.addEventListener('focus', enforceDailyLogout);
+
         function checkLoginStatus() {
-            const saved = localStorage.getItem('staffReport_user');
-            if (saved) {
-                currentUser = JSON.parse(saved);
+            const saved = readSavedUser();
+            if (saved && isLoginExpired(saved)) removeExpiredLogin();
+            if (saved && !isLoginExpired(saved)) {
+                currentUser = saved;
                 restorePendingReport();
                 // 保留登入資訊，顯示主要表單並載入歷史記錄
                 loadHistory();
@@ -758,6 +822,14 @@
                 return;
             }
             
+            try {
+                if (sessionStorage.getItem(DAILY_LOGOUT_NOTICE_KEY) === '1') {
+                    document.getElementById('dailyLogoutNotice').style.display = 'block';
+                    sessionStorage.removeItem(DAILY_LOGOUT_NOTICE_KEY);
+                }
+            } catch (err) {
+                console.warn('Daily logout notice failed:', err);
+            }
             document.getElementById('loginForm').style.display = 'block';
             document.getElementById('reportForm').classList.remove('active');
             document.getElementById('logoutBtn').classList.add('hidden');
@@ -851,6 +923,7 @@
         }
 
         function syncToGoogleSheet() {
+            if (enforceDailyLogout()) return;
             if (!dailyReportsData || dailyReportsData.length === 0) {
                 alert('沒有資料可匯出');
                 return;
@@ -890,15 +963,19 @@
 
         // Admin 清除今日銷售資料
         async function clearAllReports() {
+            if (isClearingReports) return;
             if (!confirm('確定要清除今日銷售資料嗎？此操作無法復原！')) {
                 return;
             }
+            // 確認視窗可能開著跨過 03:00，所以按下確定後才檢查
+            if (enforceDailyLogout()) return;
             
             if (!dailyReportsData || dailyReportsData.length === 0) {
                 alert('沒有資料可清除');
                 return;
             }
             
+            isClearingReports = true;
             try {
                 // 逐一刪除目前畫面載入的今日記錄
                 for (const report of dailyReportsData) {
@@ -922,6 +999,8 @@
                 loadDailySales();
             } catch (err) {
                 alert('清除失敗: ' + err.message);
+            } finally {
+                isClearingReports = false;
             }
         }
         
@@ -952,6 +1031,7 @@
             if (!confirm('確定要刪除這筆資料嗎？')) {
                 return;
             }
+            if (enforceDailyLogout()) return;
             
             try {
                 const params = new URLSearchParams({
@@ -1101,6 +1181,11 @@
                 console.error('Failed to load products:', err);
                 productsCache = demoProducts;
             }
+
+            // 商品載入前就先輸入的內容，載入後補查一次
+            if (!selectedProduct && document.getElementById('productPN').value.trim()) {
+                searchProductsRealTime();
+            }
         }
         
         // ==================== Product Search ====================
@@ -1123,7 +1208,13 @@
             }
         }
         
+        // 與後端 toNumber() 同規則：解析不出大於 0 的數字就不計入營業額與筆數
+        function hasSalePrice(price) {
+            return (Number.parseFloat(String(price || '').replace(/[^0-9.]/g, '')) || 0) > 0;
+        }
+
         function showProductInfo(product) {
+            document.getElementById('noPriceNotice').style.display = hasSalePrice(product.price) ? 'none' : 'block';
             document.getElementById('infoPN').textContent = product.pn;
             document.getElementById('infoName').textContent = product.name;
             document.getElementById('infoSpec').textContent = product.spec;
@@ -1183,6 +1274,13 @@
                 return;
             }
             
+            // 內容剛好等於一個 PN 時自動選取，不用再點清單
+            const exact = productsCache.find(p => String(p.pn).toUpperCase() === query);
+            if (exact && !isSubmittingReport) {
+                selectedProduct = exact;
+                showProductInfo(exact);
+            }
+
             // Search products
             const matches = productsCache.filter(p => 
                 p.pn.toUpperCase().includes(query) || 
@@ -1190,11 +1288,17 @@
             );
             
             if (matches.length === 0) {
-                resultsDiv.innerHTML = '<p style="padding:10px;color:#888;font-size:13px;">找不到符合的產品</p>';
+                resultsDiv.innerHTML = '<p style="padding:10px;color:#888;font-size:13px;">找不到符合的產品。請檢查 PN，或改用品名的一部分搜尋，再點選商品。</p>';
                 resultsDiv.style.display = 'block';
                 return;
             }
             
+            // 唯一符合而且已自動選取，就不用再顯示清單
+            if (exact && matches.length === 1) {
+                resultsDiv.style.display = 'none';
+                return;
+            }
+
             // Show results
             let html = '';
             matches.slice(0, 10).forEach(p => {
@@ -1278,11 +1382,13 @@
 
         async function submitReport() {
             if (isSubmittingReport) return;
+            // 跨過 03:00 還沒重新登入，不能再用舊的姓名和門市送出
+            if (enforceDailyLogout()) return;
 
             const currentPN = document.getElementById('productPN').value.trim().toUpperCase();
             if (!selectedProduct || String(selectedProduct.pn).toUpperCase() !== currentPN) {
                 clearSelectedProduct();
-                alert('請先查詢產品資訊！');
+                alert('請在「產品 PN 或品名」輸入完整 PN，或點選下方清單裡的商品，再送出。');
                 return;
             }
 
