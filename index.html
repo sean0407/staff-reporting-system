@@ -555,6 +555,12 @@
             <div class="form-group">
                 <label for="productPN">產品 PN 或品名</label>
                 <input type="text" id="productPN" placeholder="輸入 PN 或品名，再點選商品" autocomplete="off" oninput="searchProductsRealTime()">
+
+                <!-- 商品清單讀取失敗時顯示；讀到之前不能回報 -->
+                <div id="productsNotice" role="alert" style="display:none;margin-top:8px;padding:12px;border:1px solid #d97706;border-radius:10px;background:#fef3c7;color:#000;font-size:14px;line-height:1.6;">
+                    <div id="productsNoticeText">商品清單還沒讀取成功，目前無法回報。請確認網路後，按下方「重新讀取商品清單」。</div>
+                    <button type="button" id="productsRetryBtn" class="btn btn-secondary" style="margin-top:8px;width:100%" onclick="loadProductsFromSheet()">重新讀取商品清單</button>
+                </div>
                 
                 <!-- Real-time Search Results -->
                 <div id="searchResults" style="display:none;max-height:200px;overflow-y:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px;margin-top:5px;"></div>
@@ -641,23 +647,9 @@
             storesUrl: '/api/stores',
             reportsUrl: '/api/reports',
             deleteReportUrl: '/api/reports/delete',
-            // Use demo mode - set to true only for testing
+            // 保留給 loadDailySales／pushReportToSheets 使用；商品清單不再有假資料
             useDemoMode: false
         };
-        
-        // Demo product data
-        const demoProducts = [
-            { pn: 'PN001', name: 'iPhone 15 Pro', spec: '256GB', category: '手機' },
-            { pn: 'PN002', name: 'MacBook Air M3', spec: '13吋', category: '筆電' },
-            { pn: 'PN003', name: 'AirPods Pro 2', spec: 'USB-C', category: '耳機' },
-            { pn: 'PN004', name: 'iPad Pro 12.9', spec: '256GB', category: '平板' },
-            { pn: 'PN005', name: 'Apple Watch S9', spec: '45mm', category: '手錶' },
-            { pn: 'PN006', name: 'Samsung S24 Ultra', spec: '512GB', category: '手機' },
-            { pn: 'PN007', name: 'Sony WH-1000XM5', spec: '旗艦款', category: '耳機' },
-            { pn: 'PN008', name: 'Dell XPS 15', spec: 'i7/32GB', category: '筆電' },
-            { pn: 'PN009', name: 'Nintendo Switch', spec: 'OLED', category: '遊戲機' },
-            { pn: 'PN010', name: 'PS5', spec: '光碟版', category: '遊戲機' }
-        ];
         
         // ==================== State ====================
         let currentUser = null;
@@ -740,9 +732,14 @@
 
             setupLoginEntry();
             document.getElementById('storeSearch').addEventListener('input', renderStoreOptions);
+            // 商品清單先讀，後面步驟出錯也不影響；讀不到時，恢復網路或切回畫面就自動再讀一次
+            window.addEventListener('online', () => { if (productsStatus === 'error') loadProductsFromSheet(); });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && productsStatus === 'error') loadProductsFromSheet();
+            });
+            loadProductsFromSheet().catch(err => console.log('Products load error:', err));
             checkLoginStatus();
             loadStores(); // 載入門市清單
-            loadProductsFromSheet().catch(err => console.log('Products load error:', err));
         });
         
         // 督導從 /admin 登入，帳號密碼都是 Admin。只是避免一般人誤進督導畫面，不是真正的權限控管。
@@ -1321,22 +1318,86 @@
         }
         
         // ==================== Load Products from Google Sheets ====================
-        async function loadProductsFromSheet() {
-            if (GOOGLE_SHEETS_CONFIG.useDemoMode) {
-                productsCache = demoProducts;
-                return;
+        // 商品清單狀態：loading（讀取中）、ok（有清單）、error（讀不到，且手上沒有舊清單）
+        let productsStatus = 'loading';
+        let productsLoading = false;
+        let productsEmpty = false;
+        const PRODUCTS_TIMEOUT_MS = 15000;
+
+        function renderProductsNotice() {
+            const box = document.getElementById('productsNotice');
+            if (!box) return;
+            const retryBtn = document.getElementById('productsRetryBtn');
+            box.style.display = productsStatus === 'error' ? 'block' : 'none';
+            document.getElementById('productsNoticeText').textContent = productsEmpty
+                ? '商品清單目前是空的，無法回報。請聯絡督導確認價格表，之後再按下方「重新讀取商品清單」。'
+                : '商品清單還沒讀取成功，目前無法回報。請確認網路後，按下方「重新讀取商品清單」。';
+            if (retryBtn) {
+                retryBtn.disabled = productsLoading;
+                retryBtn.textContent = productsLoading ? '讀取中...' : '重新讀取商品清單';
             }
-            
+        }
+
+        async function loadProductsFromSheet() {
+            if (productsLoading) return;
+            productsLoading = true;
+            renderProductsNotice();
+
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            let timer = null;
+            // 就算瀏覽器不能中斷請求，逾時也要結束讀取狀態
+            const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    if (controller) controller.abort();
+                    reject(new Error('Products request timeout'));
+                }, PRODUCTS_TIMEOUT_MS);
+            });
+            let loaded = false;
+            productsEmpty = false;
             try {
-                const response = await fetch(GOOGLE_SHEETS_CONFIG.productsUrl, { cache: 'no-store' });
-                const products = await response.json();
-                
-                if (Array.isArray(products) && products.length > 0) {
-                    productsCache = products;
+                const products = await Promise.race([timeout, (async () => {
+                    const response = await fetch(GOOGLE_SHEETS_CONFIG.productsUrl, {
+                        cache: 'no-store',
+                        signal: controller ? controller.signal : undefined
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.json();
+                })()]);
+                if (Array.isArray(products) && products.length === 0) productsEmpty = true;
+                // 只收有 PN 與品名的項目；全部不合格就當作讀取失敗
+                const valid = Array.isArray(products)
+                    ? products.filter(p => p && typeof p === 'object' && typeof p.pn === 'string' && p.pn && typeof p.name === 'string')
+                    : [];
+                if (valid.length === 0) throw new Error('No valid products');
+                productsCache = valid;
+                loaded = true;
+                // 清單換新後，已選的商品要對回新清單；找不到就取消選取，避免送出已不存在的商品
+                if (selectedProduct) {
+                    const current = valid.find(p => String(p.pn).toUpperCase() === String(selectedProduct.pn).toUpperCase());
+                    if (current) {
+                        selectedProduct = current;
+                        showProductInfo(current);
+                    } else {
+                        clearSelectedProduct();
+                    }
                 }
             } catch (err) {
                 console.error('Failed to load products:', err);
-                productsCache = demoProducts;
+            } finally {
+                if (timer) clearTimeout(timer);
+                productsLoading = false;
+            }
+
+            // 重新讀取失敗但手上已有上次讀到的真實清單，就繼續用它，不擋人
+            productsStatus = loaded || productsCache.length > 0 ? 'ok' : 'error';
+            renderProductsNotice();
+            const allBox = document.getElementById('allProducts');
+            if (productsStatus === 'error') {
+                document.getElementById('searchResults').style.display = 'none';
+                allBox.style.display = 'none';
+            } else if (allBox.dataset.waiting === '1') {
+                // 讀取中時點過「顯示全部產品」，讀到後補畫清單
+                showAllProducts();
             }
 
             // 商品載入前就先輸入的內容，載入後補查一次
@@ -1402,6 +1463,17 @@
                 resultsDiv.style.display = 'none';
                 return;
             }
+
+            // 清單還沒讀到：讀取中顯示等待，讀取失敗由上方提示處理；都不說「找不到」，免得人以為自己打錯
+            if (productsCache.length === 0) {
+                if (productsStatus === 'loading' || productsLoading) {
+                    resultsDiv.innerHTML = '<p style="padding:10px;color:#888;font-size:13px;">商品清單讀取中...</p>';
+                    resultsDiv.style.display = 'block';
+                } else {
+                    resultsDiv.style.display = 'none';
+                }
+                return;
+            }
             
             // 內容剛好等於一個 PN 時自動選取，不用再點清單
             const exact = productsCache.find(p => String(p.pn).toUpperCase() === query);
@@ -1464,10 +1536,16 @@
             searchResultsDiv.style.display = 'none';
             
             if (productsCache.length === 0) {
-                allProductsDiv.innerHTML = '<p style="padding:10px;color:#888;font-size:13px;">載入中...</p>';
-                allProductsDiv.style.display = 'block';
+                if (productsStatus === 'loading' || productsLoading) {
+                    allProductsDiv.innerHTML = '<p style="padding:10px;color:#888;font-size:13px;">商品清單讀取中...</p>';
+                    allProductsDiv.style.display = 'block';
+                    allProductsDiv.dataset.waiting = '1';
+                } else {
+                    allProductsDiv.style.display = 'none';
+                }
                 return;
             }
+            allProductsDiv.dataset.waiting = '';
             
             let html = '';
             productsCache.forEach(p => {
@@ -1497,6 +1575,13 @@
             if (isSubmittingReport) return;
             // 跨過 03:00 還沒重新登入，不能再用舊的姓名和門市送出
             if (enforceDailyLogout()) return;
+
+            if (productsCache.length === 0) {
+                alert(productsStatus === 'error'
+                    ? '商品清單還沒讀取成功，目前無法回報。請按「重新讀取商品清單」，讀到後再送出。'
+                    : '商品清單讀取中，請稍候幾秒再送出。');
+                return;
+            }
 
             const currentPN = document.getElementById('productPN').value.trim().toUpperCase();
             if (!selectedProduct || String(selectedProduct.pn).toUpperCase() !== currentPN) {
