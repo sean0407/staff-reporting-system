@@ -43,6 +43,13 @@ module.exports = async function reportsHandler(req, res) {
 
       if (scope !== 'all' && store) {
         payload.storeAverage = await getStoreAverage(store);
+        // 同一間店今天全部人員的合計（同店多人時，人員畫面另外顯示全店數字）
+        const storeAll = summarizeReports(rows, { includeUserFields: true, store });
+        payload.storeTotal = {
+          total: storeAll.total,
+          count: storeAll.count,
+          people: new Set(storeAll.reports.map((r) => r.name)).size,
+        };
       }
 
       return json(res, 200, payload);

@@ -75,18 +75,20 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 12px;
-            font-size: 15px;
-            color: var(--text-secondary);
+            flex-wrap: wrap;
+            gap: 6px 12px;
+            font-size: 17px;
+            color: #000;
             margin-top: 12px;
-            font-weight: 400;
+            font-weight: 700;
         }
 
         .user-meta-item {
             display: inline-flex;
             align-items: center;
             gap: 5px;
-            white-space: nowrap;
+            min-width: 0;
+            overflow-wrap: anywhere;
         }
 
         .user-meta-divider {
@@ -398,7 +400,7 @@
         }
         
         .history-item .time {
-            font-size: 12px;
+            font-size: 13px;
             color: #6b7280;
         }
         
@@ -414,13 +416,91 @@
             background: #fee2e2;
             border: 1px solid #fecaca;
             color: var(--danger);
-            padding: 8px 14px;
+            min-height: 44px;
+            padding: 0 16px;
             border-radius: 8px;
-            font-size: 12px;
+            font-size: 14px;
+            font-weight: 600;
             cursor: pointer;
         }
         
         .hidden { display: none !important; }
+
+        .notice-box {
+            overflow-wrap: anywhere;
+            margin: 10px 0;
+            padding: 12px;
+            border: 1px solid #d97706;
+            border-radius: 10px;
+            background: #fef3c7;
+            color: #000;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .info-box {
+            margin: 12px 0 0;
+            padding: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #f9fafb;
+            color: #000;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .who-line {
+            margin: 4px 0 10px;
+            font-size: 14px;
+            color: #000;
+            overflow-wrap: anywhere;
+        }
+
+        .result-item {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 10px;
+            min-height: 44px;
+            background: #fff;
+            border: 0;
+            border-bottom: 1px solid #e5e7eb;
+            cursor: pointer;
+            font: inherit;
+            color: var(--primary);
+        }
+
+        .result-item:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: -2px;
+        }
+
+        .result-item .r-pn { display: block; font-weight: 600; font-size: 14px; }
+        .result-item .r-name { display: block; font-size: 15px; overflow-wrap: anywhere; }
+        .result-item .r-meta { display: block; color: #4b5563; font-size: 13px; }
+        .result-more { padding: 10px; color: #000; font-size: 14px; background: #f9fafb; }
+
+        .admin-tools {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin: 10px 0;
+        }
+
+        .admin-tools input { flex: 1 1 160px; min-width: 0; }
+        .admin-tools .btn { width: auto; flex: 0 0 auto; min-height: 44px; padding: 0 16px; }
+        .admin-summary tr.store-row { cursor: pointer; }
+        .admin-summary tr.store-row.active td { font-weight: 700; color: var(--primary); }
+        .data-time { font-size: 13px; color: #4b5563; overflow-wrap: anywhere; }
+        .admin-summary td:first-child { overflow-wrap: anywhere; }
+        .admin-summary .missing { overflow-wrap: anywhere; }
+        .history-item .header .pn { min-width: 0; overflow-wrap: anywhere; }
+        .history-item .header .time { flex-shrink: 0; margin-left: 8px; }
+        .history-item .note { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; margin-right: 8px; }
+        .history-delete { flex-shrink: 0; }
+        .history-item > div { overflow-wrap: anywhere; }
+        .note-count { font-size: 13px; color: #4b5563; text-align: right; margin-top: 4px; }
         
         .loading {
             text-align: center;
@@ -502,7 +582,7 @@
             
             <div class="form-group" id="storeGroup">
                 <label for="loginStore">店名 Store</label>
-                <input type="search" id="storeSearch" placeholder="輸入關鍵字找門市" autocomplete="off" style="margin-bottom:8px;">
+                <input type="search" id="storeSearch" placeholder="輸入關鍵字找門市" aria-label="搜尋門市" autocomplete="off" style="margin-bottom:8px;">
                 <select id="loginStore">
                     <option value="">載入中...</option>
                 </select>
@@ -515,10 +595,17 @@
         
         <!-- Report Form -->
         <div class="card" id="reportForm">
+            <!-- 今日資料讀取失敗時顯示 -->
+            <div id="dailyLoadError" class="notice-box" role="alert" style="display:none;">
+                <div id="dailyLoadErrorText">今日資料讀取失敗，上方業績和下方記錄可能不是最新的。</div>
+                <button type="button" class="btn btn-secondary" style="margin-top:8px;width:100%" onclick="loadDailySales(true)">重新讀取</button>
+            </div>
+            <!-- 上一筆送出沒收到結果（重新整理後也會顯示） -->
+            <div id="pendingNotice" class="notice-box" role="status" style="display:none;"></div>
             <!-- Daily Sales Summary -->
             <div id="dailySales" style="display:none;background:linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);border-radius:12px;padding:15px;margin-bottom:15px;text-align:center;color:#fff;">
                 <div id="storeAverageBlock" style="display:none;border-bottom:1px solid rgba(255,255,255,0.28);padding-bottom:10px;margin-bottom:10px;">
-                    <div style="font-size:12px;opacity:0.9;" id="storeTargetLabel">門市週末日均 Weekend Avg/日</div>
+                    <div style="font-size:13px;opacity:0.95;" id="storeTargetLabel">門市週末日均 Weekend Avg/日</div>
                     <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
                         <div style="font-size:22px;font-weight:900;" id="storeAverageAmount">$0</div>
                         <button type="button" id="adminTargetEditBtn" onclick="editAdminDailyTarget()" aria-label="更新目標" style="display:none;align-items:center;justify-content:center;width:28px;height:28px;border:1px solid rgba(255,255,255,0.34);border-radius:50%;background:rgba(255,255,255,0.14);color:#fff;cursor:pointer;padding:0;">
@@ -529,17 +616,18 @@
                         </button>
                     </div>
                 </div>
-                <div style="font-size:12px;opacity:0.9;">當日營業額 Cumulative Sales</div>
+                <div style="font-size:13px;opacity:0.95;" id="salesLabel">我的今日營業額 My Sales</div>
                 <div style="display:flex;align-items:flex-end;justify-content:center;gap:14px;">
                     <div style="font-size:28px;font-weight:900;" id="totalSalesAmount">$0</div>
                     <div style="text-align:left;padding-bottom:3px;">
-                        <div style="font-size:10px;opacity:0.78;">達成率</div>
+                        <div style="font-size:13px;opacity:0.95;" id="rateLabel">我的達成率</div>
                         <div style="font-size:15px;font-weight:800;line-height:1.1;" id="achievementRate">--</div>
                     </div>
                 </div>
-                <div style="font-size:12px;opacity:0.8;" id="totalSalesCount">0筆成交</div>
+                <div style="font-size:13px;opacity:0.95;" id="totalSalesCount">0筆成交</div>
+                <div id="storeTotalLine" style="display:none;font-size:14px;font-weight:700;margin-top:6px;"></div>
                 <div id="dailyRewardBlock" style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.22);">
-                    <div style="font-size:12px;opacity:0.9;">今日台獎 Incentive</div>
+                    <div style="font-size:13px;opacity:0.95;" id="rewardLabel">我的今日台獎 Incentive</div>
                     <div style="font-size:22px;font-weight:900;" id="dailyRewardAmount">$0</div>
                 </div>
             </div>
@@ -570,7 +658,7 @@
                 </button>
                 
                 <!-- All Products List -->
-                <div id="allProducts" style="display:none;max-height:250px;overflow-y:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px;margin-top:10px;padding:10px;"></div>
+                <div id="allProducts" style="display:none;max-height:50vh;overflow-y:auto;background:#fff;border:1px solid #e5e7eb;border-radius:10px;margin-top:10px;"></div>
             </div>
             
             <!-- Product Info -->
@@ -605,13 +693,16 @@
             
             <!-- Report Details -->
             <div class="form-group">
-                <label>備註說明</label>
-                <textarea id="reportNote" placeholder="請輸入任何需要記錄的事項..."></textarea>
+                <label for="reportNote">備註說明</label>
+                <textarea id="reportNote" maxlength="500" placeholder="請輸入任何需要記錄的事項..." oninput="updateNoteCount()"></textarea>
+                <div class="note-count" id="noteCount">0 / 500 字</div>
             </div>
             
+            <div class="who-line" id="whoLine"></div>
             <button class="btn btn-primary" id="submitReportBtn" onclick="submitReport()">
                 Submit 提交回報
             </button>
+            <div id="slowNotice" class="notice-box" role="status" style="display:none;">網路較慢，還在等結果。請不要關掉畫面，也不要重複填寫。</div>
             
             </div>
             
@@ -620,9 +711,11 @@
                 <div class="card-title">
                     Today's Records 今日回報記錄
                 </div>
+                <div id="historyTools"></div>
                 <div id="historyList">
                     <p style="text-align:center;color:#666;font-size:13px;">尚無回報記錄 No records yet</p>
                 </div>
+                <p class="info-box" id="oldRecordHelp">這裡只列今天的回報，只能刪除今天的。前一天以前報錯，請聯絡你的督導，並提供：日期、門市、姓名、商品 PN、哪裡錯（例如顏色、品項或備註）。</p>
             </div>
         </div>
         
@@ -633,8 +726,11 @@
                 <h3>Success! 回報成功！</h3>
                 <p>您的回報已送出，感謝您的協助！</p>
                 <div class="success-detail" id="successDetail" style="display:none;"></div>
-                <button class="btn btn-primary" style="margin-top:20px" onclick="resetForm()">
+                <button class="btn btn-primary" id="continueBtn" style="margin-top:20px" onclick="resetForm()">
                     Continue 繼續回報
+                </button>
+                <button type="button" class="btn btn-secondary" id="redoBtn" style="margin-top:10px;display:none;" onclick="redoLastReport()">
+                    這筆有錯，刪除並重填
                 </button>
             </div>
         </div>
@@ -698,6 +794,7 @@
         let sessionSavedReports = [];
         let dailySalesRequestSeq = 0;
         let dailySalesAppliedSeq = 0;
+        let dailySalesFailedSeq = 0;
 
         // 所有來自 Sheet 或使用者輸入的文字，插入 HTML 前都要經過這個函式
         function escapeHtml(value) {
@@ -732,6 +829,10 @@
 
             setupLoginEntry();
             document.getElementById('storeSearch').addEventListener('input', renderStoreOptions);
+            // 切回畫面時重讀今日資料（督導畫面開著不會自己變，人員也可能在別支手機刪過）
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && currentUser && Date.now() - lastDailyLoadAt > 15000) loadDailySales();
+            });
             // 商品清單先讀，後面步驟出錯也不影響；讀不到時，恢復網路或切回畫面就自動再讀一次
             window.addEventListener('online', () => { if (productsStatus === 'error') loadProductsFromSheet(); });
             document.addEventListener('visibilitychange', () => {
@@ -935,6 +1036,18 @@
             
             document.getElementById('displayName').textContent = currentUser.name;
             document.getElementById('displayStore').textContent = currentUser.store;
+            // 共用手機時，送出前一眼看得到這筆會記在誰、哪間店
+            document.getElementById('whoLine').textContent = `這筆會記在：${currentUser.name}｜${currentUser.store}`;
+            const isAdminView = Boolean(currentUser.isAdmin);
+            document.getElementById('salesLabel').textContent = isAdminView ? '全部門市今日營業額 Cumulative Sales' : '我在本店的今日營業額 My Sales';
+            document.getElementById('rateLabel').textContent = isAdminView ? '達成率' : '我的達成率';
+            document.getElementById('rewardLabel').textContent = isAdminView ? '今日台獎合計 Incentive' : '我的今日台獎 Incentive';
+            document.getElementById('oldRecordHelp').textContent = isAdminView
+                ? '這裡只列今天的回報，只能刪除今天的。前一天以前的資料無法在這裡修改。'
+                : '這裡只列今天的回報，只能刪除今天的。前一天以前報錯，請聯絡你的督導，並提供：日期、門市、姓名、商品 PN、哪裡錯（例如顏色、品項或備註）。';
+            renderHistoryTools();
+            renderPendingNotice();
+            updateNoteCount();
             
             // 顯示/隱藏 Admin 按鈕
             const existingBtn = document.getElementById('adminSyncBtn');
@@ -964,6 +1077,21 @@
                 const summary = document.createElement('div');
                 summary.id = 'adminSummary';
                 summary.className = 'admin-summary';
+                summary.addEventListener('click', event => {
+                    if (event.target.closest('[data-action="refresh"]')) {
+                        loadDailySales(true);
+                        return;
+                    }
+                    const row = event.target.closest('tr[data-store]');
+                    if (row) setAdminStoreFilter(row.dataset.store);
+                });
+                summary.addEventListener('keydown', event => {
+                    const row = event.target.closest('tr[data-store]');
+                    if (row && (event.key === 'Enter' || event.key === ' ')) {
+                        event.preventDefault();
+                        setAdminStoreFilter(row.dataset.store);
+                    }
+                });
                 const dailySales = document.getElementById('dailySales');
                 dailySales.parentNode.insertBefore(btn, dailySales.nextSibling);
                 btn.parentNode.insertBefore(summary, btn.nextSibling);
@@ -1067,33 +1195,51 @@
         function renderAdminSummary() {
             const box = document.getElementById('adminSummary');
             if (!box) return;
+            const toolsHtml = `<div class="admin-tools" style="margin-top:0;">
+                    <button type="button" class="btn btn-secondary" data-action="refresh">更新資料</button>
+                    <span class="data-time">${lastDailyLoadAt ? `資料時間 ${escapeHtml(formatClock(new Date(lastDailyLoadAt).toISOString()))}` : '尚未讀到資料'}</span>
+                </div>`;
             if (!dailyReportsLoaded) {
-                box.innerHTML = '<p>今日資料讀取中…</p>';
+                box.innerHTML = toolsHtml + '<p>今日資料讀取中…</p>';
                 return;
             }
             const byStore = new Map();
             dailyReportsData.forEach(r => {
                 const key = String(r.store || '');
-                const item = byStore.get(key) || { count: 0, amount: 0 };
+                const item = byStore.get(key) || { count: 0, amount: 0, noPrice: 0 };
                 const price = Number.parseFloat(String(r.price || '').replace(/[^0-9.]/g, '')) || 0;
                 if (price > 0) {
                     item.count += 1;
                     item.amount += price;
+                } else {
+                    item.noPrice += 1;
                 }
                 byStore.set(key, item);
             });
             const rows = [...byStore.entries()].sort((a, b) => b[1].amount - a[1].amount);
+            // 篩選中的門市已經沒有任何回報（被刪光），自動回到全部，避免明細卡在空白
+            if (adminStoreFilter && !byStore.has(adminStoreFilter)) {
+                adminStoreFilter = '';
+                loadHistory();
+            }
             const missing = storeList.filter(store => !byStore.has(store));
             const rowsHtml = rows.length
-                ? rows.map(([store, v]) => `<tr><td>${escapeHtml(store)}</td><td class="num">${v.count} 筆</td><td class="num">$${v.amount.toLocaleString()}</td></tr>`).join('')
+                ? rows.map(([store, v]) => {
+                    const active = adminStoreFilter === store ? ' active' : '';
+                    const noPrice = v.noPrice ? `<br>無價格 ${v.noPrice} 筆` : '';
+                    return `<tr class="store-row${active}" data-store="${escapeHtml(store)}" tabindex="0" role="button" aria-pressed="${active ? 'true' : 'false'}"><td>${escapeHtml(store)}</td><td class="num">${v.count} 筆${noPrice}</td><td class="num">$${v.amount.toLocaleString()}</td></tr>`;
+                }).join('')
                 : '<tr><td>今天還沒有任何回報</td></tr>';
             const missingHtml = storeList.length === 0
                 ? '門市清單沒有載入，無法判斷。'
                 : (missing.length ? missing.map(escapeHtml).join('、') : '全部門市都有回報。');
             box.innerHTML = `
+                ${toolsHtml}
                 <h4>各門市今日回報（${rows.length} 間）</h4>
+                <p style="font-size:13px;color:#4b5563;margin:0 0 6px;">點門市只看該店的明細；筆數與營業額只算有價格的回報。</p>
                 <table>${rowsHtml}</table>
                 <h4 style="margin-top:14px;">今天還沒回報的門市（${storeList.length ? missing.length : '-'} 間）</h4>
+                <p style="font-size:13px;color:#4b5563;margin:0 0 6px;">還沒有排班資料，這份名單包含今天沒有排人的門市。</p>
                 <p class="missing">${missingHtml}</p>
             `;
         }
@@ -1122,38 +1268,36 @@
             }
             
             isClearingReports = true;
+            let deleted = 0;
+            let gone = 0;
+            let failed = 0;
             try {
-                // 逐一刪除目前畫面載入的今日記錄
-                for (const report of dailyReportsData) {
-                    const params = new URLSearchParams({
-                        id: report.id,
-                        name: report.name || '',
-                        store: report.store || ''
-                    });
-                    
-                    const response = await fetch(`${GOOGLE_SHEETS_CONFIG.deleteReportUrl}?${params.toString()}`, {
-                        method: 'DELETE'
-                    });
-
-                    if (!response.ok) {
-                        throw new Error(`HTTP ${response.status}`);
-                    }
-                    forgetLocalReport(report.id);
+                // 逐一刪除目前畫面載入的今日記錄；已經不在的視為已刪，失敗的跳過繼續
+                for (const report of [...dailyReportsData]) {
+                    const result = await requestDeleteReport(report.id, report.name, report.store);
+                    if (result === 'ok') deleted += 1;
+                    else if (result === 'gone') gone += 1;
+                    else failed += 1;
+                    if (result === 'ok' || result === 'gone') forgetLocalReport(report.id);
                 }
-                
-                alert('已清除今日銷售資料');
-                loadDailySales();
-            } catch (err) {
-                alert('清除失敗: ' + err.message);
             } finally {
                 isClearingReports = false;
             }
+            const goneText = gone ? `\n另有 ${gone} 筆原本就已不在。` : '';
+            const failText = failed ? `\n失敗或沒收到結果 ${failed} 筆。按確定後會重新讀取清單，請確認後可再按一次清除。` : '';
+            alert(`已刪除 ${deleted} 筆。${goneText}${failText}`);
+            loadDailySales(true);
         }
         
         // 已刪除的回報也要從本次補顯示清單與本機備援移除，否則會重新出現
         function forgetLocalReport(reportId) {
             const key = String(reportId);
             deletedReportIds.add(key);
+            // 刪掉的正好是「沒收到結果」那筆：不能再沿用這個 ID 重送，否則新寫入的會被當成已刪除而看不到
+            if (pendingReport && String(pendingReport.id) === key) {
+                setPendingReport(null);
+                renderPendingNotice();
+            }
             // 刪除前發出、還沒回來的讀取一律作廢，避免把刪掉的回報帶回畫面
             dailySalesAppliedSeq = dailySalesRequestSeq;
             // 刪除成功就先從畫面資料移除，不必等伺服器刷新成功
@@ -1179,27 +1323,63 @@
                 return;
             }
             if (enforceDailyLogout()) return;
-            
+
+            const result = await requestDeleteReport(reportId, reportName, reportStore);
+            if (result === 'ok' || result === 'gone') forgetLocalReport(reportId);
+            const message = deleteResultMessage(result);
+            if (message) alert(message);
+            await loadDailySales(true);
+        }
+
+        // 送出刪除請求：ok（已刪）、gone（今天的紀錄裡已經沒有這筆）、network（沒收到結果）、fail（其他錯誤）
+        async function requestDeleteReport(reportId, reportName, reportStore) {
+            const params = new URLSearchParams({
+                id: reportId,
+                name: reportName || '',
+                store: reportStore || ''
+            });
+            let response;
             try {
-                const params = new URLSearchParams({
-                    id: reportId,
-                    name: reportName || '',
-                    store: reportStore || ''
-                });
-                
-                const response = await fetch(`${GOOGLE_SHEETS_CONFIG.deleteReportUrl}?${params.toString()}`, {
+                response = await fetchWithTimeout(`${GOOGLE_SHEETS_CONFIG.deleteReportUrl}?${params.toString()}`, {
                     method: 'DELETE'
-                });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-
-                forgetLocalReport(reportId);
-                await loadDailySales();
+                }, 20000);
             } catch (err) {
-                alert('刪除失敗: ' + err.message);
+                console.warn('Delete request failed:', err);
+                return 'network';
             }
+            if (response.ok) return 'ok';
+            if (response.status === 404) return 'gone';
+            console.warn('Delete failed:', response.status);
+            return 'fail';
+        }
+
+        function deleteResultMessage(result) {
+            if (result === 'gone') return '這筆已經不在今天的紀錄中（可能已被刪除，或已經過了午夜）。按確定後會重新讀取清單。\n如果它還在記錄裡，請聯絡你的督導。';
+            if (result === 'network') return '沒收到刪除結果，不確定有沒有刪掉。按確定後會重新讀取清單，請確認後再試。';
+            if (result === 'fail') return '刪除沒有成功。按確定後會重新讀取清單，請確認後再試；仍不行請聯絡你的督導。';
+            return '';
+        }
+
+        // 逾時就中斷請求；瀏覽器不支援中斷時，也會在時間到時回報失敗
+        function fetchWithTimeout(url, options, timeoutMs) {
+            const controller = typeof AbortController === 'function' ? new AbortController() : null;
+            let timer = null;
+            const timeout = new Promise((_, reject) => {
+                timer = setTimeout(() => {
+                    if (controller) controller.abort();
+                    const err = new Error('Request timeout');
+                    err.timeout = true;
+                    reject(err);
+                }, timeoutMs);
+            });
+            // 內文也要在時限內讀完（弱訊號時標頭到了、內文卡住也算逾時），讀完後包成同樣介面回傳
+            const request = fetch(url, { ...options, signal: controller ? controller.signal : undefined })
+                .then(response => response.text().then(text => ({
+                    ok: response.ok,
+                    status: response.status,
+                    json: () => Promise.resolve().then(() => JSON.parse(text))
+                })));
+            return Promise.race([request, timeout]).finally(() => clearTimeout(timer));
         }
         
         // ==================== Daily Sales ====================
@@ -1208,6 +1388,11 @@
         let dailyReportsLoaded = false;
         // 本頁已刪除的回報 ID，合併本機備援時排除
         const deletedReportIds = new Set();
+        // 最近一次成功讀回今日資料的時間（毫秒）；0 代表還沒讀到
+        let lastDailyLoadAt = 0;
+        // 督導明細的篩選：點門市小計只看該店；搜尋框比對門市、姓名、PN、品名
+        let adminStoreFilter = '';
+        let adminSearchText = '';
 
         function getAdminDailyTarget() {
             const saved = Number(localStorage.getItem(ADMIN_DAILY_TARGET_KEY));
@@ -1216,7 +1401,7 @@
 
         function editAdminDailyTarget() {
             const currentTarget = getAdminDailyTarget();
-            const input = prompt('請輸入 Admin 當日營業額目標', currentTarget.toLocaleString());
+            const input = prompt('請輸入當日營業額目標。\n這個數字只存在這台裝置，其他督導的手機或電腦不會跟著改。', currentTarget.toLocaleString());
             if (input === null) return;
 
             const nextTarget = Number(String(input).replace(/[^0-9.]/g, ''));
@@ -1229,8 +1414,12 @@
             loadDailySales();
         }
         
-        async function loadDailySales() {
+        async function loadDailySales(manual) {
             if (GOOGLE_SHEETS_CONFIG.useDemoMode) return;
+            const errorBox = document.getElementById('dailyLoadError');
+            if (manual === true && errorBox) {
+                document.getElementById('dailyLoadErrorText').textContent = '重新讀取中…';
+            }
 
             // 每次讀取編號；比較晚回來的舊回應直接丟棄，避免蓋掉較新的結果
             const requestSeq = ++dailySalesRequestSeq;
@@ -1250,11 +1439,14 @@
                     return;
                 }
                 
-                const response = await fetch(url, { cache: 'no-store' });
+                const response = await fetchWithTimeout(url, { cache: 'no-store' }, 20000);
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 data = await response.json();
                 if (requestSeq <= dailySalesAppliedSeq) return;
+                if (!data || (data.total === undefined && data.totalSales === undefined)) throw new Error('Unexpected response');
                 dailySalesAppliedSeq = requestSeq;
+                lastDailyLoadAt = Date.now();
+                if (errorBox && requestSeq > dailySalesFailedSeq) errorBox.style.display = 'none';
                 
                 if (data.total !== undefined || data.totalSales !== undefined) {
                     document.getElementById('dailySales').style.display = 'block';
@@ -1265,7 +1457,23 @@
                     // 門市平均是「週末日均」，平日拿來比會偏低，所以一般人員平日不算達成率
                     const weekdayNoRate = !(currentUser && currentUser.isAdmin) && !isTaipeiWeekend();
                     document.getElementById('totalSalesAmount').textContent = '$' + totalAmount.toLocaleString();
-                    document.getElementById('totalSalesCount').textContent = data.count + '筆成交';
+                    const noPriceCount = (Array.isArray(data.reports) ? data.reports : []).filter(r => !hasSalePrice(r.price)).length;
+                    document.getElementById('totalSalesCount').textContent = data.count + '筆成交'
+                        + (noPriceCount ? `（另有 ${noPriceCount} 筆沒有價格，未計入）` : '');
+                    // 同店有其他人回報時，加一行全店合計，避免人員以為門市業績很差
+                    const storeTotalLine = document.getElementById('storeTotalLine');
+                    const storeTotal = data.storeTotal;
+                    const myCount = Array.isArray(data.reports) ? data.reports.length : 0;
+                    const othersReported = storeTotal && (storeTotal.people > 1 || (storeTotal.people === 1 && myCount === 0));
+                    if (!(currentUser && currentUser.isAdmin) && othersReported) {
+                        const storeRate = !weekdayNoRate && storeAverage
+                            ? `，達成率 ${((storeTotal.total / storeAverage) * 100).toFixed(1).replace('.0', '')}%`
+                            : '';
+                        storeTotalLine.textContent = `全店今日 $${Number(storeTotal.total || 0).toLocaleString()}（${storeTotal.people} 人回報${storeRate}）`;
+                        storeTotalLine.style.display = 'block';
+                    } else {
+                        storeTotalLine.style.display = 'none';
+                    }
                     document.getElementById('dailyRewardAmount').textContent = '$' + rewardTotal.toLocaleString();
                     document.getElementById('achievementRate').textContent = weekdayNoRate
                         ? '平日不計'
@@ -1279,7 +1487,7 @@
                     const adminTargetEditBtn = document.getElementById('adminTargetEditBtn');
 
                     if (currentUser && currentUser.isAdmin) {
-                        storeTargetLabel.textContent = '當日營業額目標 Daily Target';
+                        storeTargetLabel.textContent = '當日營業額目標（只存在這台裝置）';
                         storeAverageAmount.textContent = '$' + targetAmount.toLocaleString();
                         adminTargetEditBtn.style.display = 'inline-flex';
                         storeAverageBlock.style.display = 'block';
@@ -1304,6 +1512,11 @@
                     // 伺服器已有的 ID 交給伺服器顯示；讀取開始前就已確認成功、伺服器卻沒有的，
                     // 代表已在別處被刪除，也一併移除；讀取開始後才送出的保留到下次讀取
                     const loadedIds = new Set(dailyReportsData.map(r => String(r.id)));
+                    // 伺服器已有「沒收到結果」那筆，代表確實記上了，不必再補送
+                    if (pendingReport && !isSubmittingReport && loadedIds.has(String(pendingReport.id))) {
+                        setPendingReport(null);
+                        renderPendingNotice();
+                    }
                     sessionSavedReports = sessionSavedReports.filter(r =>
                         !loadedIds.has(String(r.id)) && (r.savedAt || 0) > requestStartedAt
                     );
@@ -1314,6 +1527,16 @@
                 }
             } catch (err) {
                 console.log('Daily sales load error:', err);
+                // 只有最新一次讀取失敗才提示；較晚發出的讀取已成功就不必
+                dailySalesFailedSeq = Math.max(dailySalesFailedSeq, requestSeq);
+                if (requestSeq > dailySalesAppliedSeq && errorBox) {
+                    const backupNote = dailyReportsLoaded
+                        ? '下方記錄是上次讀到的資料，可能不是最新的。'
+                        : '下方記錄暫時用這支手機的備份顯示，不能刪除。';
+                    document.getElementById('dailyLoadErrorText').textContent = `今日資料讀取失敗，上方業績可能不是最新的。${backupNote}請確認網路後按「重新讀取」。`;
+                    errorBox.style.display = 'block';
+                }
+                if (currentUser && currentUser.isAdmin) renderAdminSummary();
             }
         }
         
@@ -1446,6 +1669,7 @@
         }
         
         // ==================== Real-time Search ====================
+        const SEARCH_LIMIT = 10;
         function searchProductsRealTime() {
             const query = document.getElementById('productPN').value.trim().toUpperCase();
             const resultsDiv = document.getElementById('searchResults');
@@ -1478,8 +1702,10 @@
             // 內容剛好等於一個 PN 時自動選取，不用再點清單
             const exact = productsCache.find(p => String(p.pn).toUpperCase() === query);
             if (exact && !isSubmittingReport) {
+                const wasSelected = selectedProduct && selectedProduct.pn === exact.pn;
                 selectedProduct = exact;
                 showProductInfo(exact);
+                if (!wasSelected) bringSubmitIntoView();
             }
 
             // Search products
@@ -1502,14 +1728,12 @@
 
             // Show results
             let html = '';
-            matches.slice(0, 10).forEach(p => {
-                html += `
-                    <div data-pn="${escapeHtml(p.pn)}" style="padding:10px;border-bottom:1px solid rgba(255,255,255,0.1);cursor:pointer;">
-                        <div style="font-weight:600;color:var(--primary);font-size:14px;">${escapeHtml(p.pn)}</div>
-                        <div style="color:var(--primary);font-size:13px;">${escapeHtml(p.name)}</div>
-                    </div>
-                `;
+            matches.slice(0, SEARCH_LIMIT).forEach(p => {
+                html += `<button type="button" class="result-item" data-pn="${escapeHtml(p.pn)}"><span class="r-pn">${escapeHtml(p.pn)}</span><span class="r-name">${escapeHtml(p.name)}</span></button>`;
             });
+            if (matches.length > SEARCH_LIMIT) {
+                html += `<div class="result-more">還有 ${matches.length - SEARCH_LIMIT} 筆符合，請再多打幾個字縮小範圍。</div>`;
+            }
             
             resultsDiv.innerHTML = html;
             resultsDiv.style.display = 'block';
@@ -1525,7 +1749,16 @@
             if (isSubmittingReport) return;
             document.getElementById('productPN').value = pn;
             document.getElementById('searchResults').style.display = 'none';
+            document.getElementById('allProducts').style.display = 'none';
             searchProduct();
+            if (selectedProduct) bringSubmitIntoView();
+        }
+
+        // 選好商品後把送出鈕帶進畫面，不用再往下捲；沒有價格的商品先讓提示看得到
+        function bringSubmitIntoView() {
+            const noPrice = document.getElementById('noPriceNotice');
+            const target = noPrice && noPrice.style.display === 'block' ? noPrice : document.getElementById('submitReportBtn');
+            if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
         
         // ==================== Show All Products ====================
@@ -1547,15 +1780,9 @@
             }
             allProductsDiv.dataset.waiting = '';
             
-            let html = '';
+            let html = `<div class="result-more">共 ${productsCache.length} 項，可在框內往下捲；用上方搜尋比較快。</div>`;
             productsCache.forEach(p => {
-                html += `
-                    <div data-pn="${escapeHtml(p.pn)}" style="padding:10px;border-bottom:1px solid rgba(255,255,255,0.1);cursor:pointer;">
-                        <div style="font-weight:600;color:var(--primary);font-size:14px;">${escapeHtml(p.pn)}</div>
-                        <div style="color:var(--primary);font-size:13px;">${escapeHtml(p.name)}</div>
-                        <div style="color:#888;font-size:11px;">${escapeHtml(p.spec)} | ${escapeHtml(p.category)}</div>
-                    </div>
-                `;
+                html += `<button type="button" class="result-item" data-pn="${escapeHtml(p.pn)}"><span class="r-pn">${escapeHtml(p.pn)}</span><span class="r-name">${escapeHtml(p.name)}</span><span class="r-meta">${escapeHtml(p.spec)} | ${escapeHtml(p.category)}</span></button>`;
             });
             
             allProductsDiv.innerHTML = html;
@@ -1563,6 +1790,33 @@
         }
         
         // ==================== Submit Report ====================
+        // 送出超過 10 秒顯示「網路較慢」；30 秒沒結果就解鎖，保留待確認，之後重送不會重複記帳。
+        // 後端函式最長 20 秒（vercel.json maxDuration），前端放棄時伺服器那一次已經結束，重送查得到結果
+        const SLOW_NOTICE_MS = 10000;
+        const SUBMIT_TIMEOUT_MS = 30000;
+        // 最近一筆送出成功的回報，成功畫面「刪除並重填」用
+        let lastSavedReport = null;
+
+        // 上一筆沒收到結果時，表單上方說明怎麼補送（重新整理後也會顯示）
+        function renderPendingNotice() {
+            const box = document.getElementById('pendingNotice');
+            if (!box) return;
+            if (!pendingReport || isSubmittingReport || !currentUser || currentUser.isAdmin) {
+                box.style.display = 'none';
+                return;
+            }
+            const what = `${pendingReport.productPN || ''} ${pendingReport.productName || ''}`.trim();
+            box.textContent = pendingReport.taipeiDate === getTaipeiDateString()
+                ? `上一筆（${what}）送出時沒收到結果，還沒確認有沒有記上。先看下方「今日回報記錄」：已經出現就不用再送；沒出現就選同一個商品、備註不變直接送出，系統不會重複記帳。`
+                : `上一筆（${what}，${pendingReport.taipeiDate}）送出時沒收到結果，今日記錄看不到那天的資料。請先向你的督導確認有沒有記上；下次送出時系統也會先幫你查一次。`;
+            box.style.display = 'block';
+        }
+
+        function updateNoteCount() {
+            const note = document.getElementById('reportNote');
+            const counter = document.getElementById('noteCount');
+            if (note && counter) counter.textContent = `${note.value.length} / 500 字`;
+        }
         // 處理送出期間鎖住 PN 與備註，避免等待結果時內容被改掉
         function setReportFormLocked(locked) {
             ['productPN', 'reportNote'].forEach(id => {
@@ -1604,6 +1858,9 @@
                 submitBtn.disabled = true;
                 submitBtn.textContent = 'Submitting 送出中...';
             }
+            document.getElementById('pendingNotice').style.display = 'none';
+            const slowNotice = document.getElementById('slowNotice');
+            const slowTimer = setTimeout(() => { slowNotice.style.display = 'block'; }, SLOW_NOTICE_MS);
 
             let savedReport = null;
             let alreadySavedReport = null;
@@ -1699,17 +1956,24 @@
                     setPendingReport(null);
                     const reason = err.data && err.data.error ? `（${err.data.error}）` : '';
                     alert(`回報資料不正確，這筆沒有送出${reason}。\n請登出後重新登入再試，仍不行請聯絡 Admin。`);
+                } else if (pendingReport) {
+                    // 伺服器可能已寫入、只是回應沒送到；同一筆再送一次會沿用原 ID，不會重複記帳
+                    alert('沒收到結果，不確定這筆有沒有記上。\n\n請看下方「今日回報記錄」：已經出現就不用再送；沒出現就直接再按一次送出，系統不會重複記帳。');
+                    loadDailySales(true);
                 } else {
                     alert('回報送出失敗，請稍後再試');
                 }
                 console.error('Submit report failed:', err);
             } finally {
+                clearTimeout(slowTimer);
+                slowNotice.style.display = 'none';
                 isSubmittingReport = false;
                 setReportFormLocked(false);
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.textContent = 'Submit 提交回報';
                 }
+                renderPendingNotice();
             }
 
             if (alreadySavedReport) {
@@ -1727,6 +1991,10 @@
 
         // 送出成功後的畫面更新；這裡的任何錯誤都不能再顯示「送出失敗」
         function showSubmitSuccess(savedReport) {
+            lastSavedReport = savedReport || null;
+            // 只能刪今天的回報，跨日（例如隔天才查到上一筆已記上）就不提供重填
+            document.getElementById('redoBtn').style.display =
+                savedReport && savedReport.id && savedReport.taipeiDate === getTaipeiDateString() ? 'block' : 'none';
             if (savedReport) {
                 try {
                     sessionSavedReports = sessionSavedReports.filter(r => r.id !== savedReport.id);
@@ -1765,6 +2033,7 @@
                 return;
             }
             const rows = [
+                ['記在', `${report.userName || ''}｜${report.storeName || ''}`],
                 ['商品', `${report.productPN || ''} ${report.productName || ''}`.trim()],
                 ['價格', hasSalePrice(report.price) ? formatMoney(report.price) : '沒有價格，不計入營業額'],
                 ['台獎', hasSalePrice(report.reward) ? formatMoney(report.reward) : '-'],
@@ -1781,11 +2050,11 @@
         async function checkPendingReport(report) {
             if (GOOGLE_SHEETS_CONFIG.useDemoMode) return { status: 'unknown' };
             try {
-                const response = await fetch(GOOGLE_SHEETS_CONFIG.reportsUrl, {
+                const response = await fetchWithTimeout(GOOGLE_SHEETS_CONFIG.reportsUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ...buildReportPayload(report, true), checkOnly: true })
-                });
+                }, SUBMIT_TIMEOUT_MS);
                 const data = await response.json().catch(() => null);
                 if (response.status === 404 && data && data.status === 'not_found') return { status: 'missing' };
                 if (response.ok && data && data.duplicate === true) return { status: 'found', entryDate: data.entryDate };
@@ -1818,13 +2087,13 @@
             }
             
             try {
-                const response = await fetch(GOOGLE_SHEETS_CONFIG.reportsUrl, {
+                const response = await fetchWithTimeout(GOOGLE_SHEETS_CONFIG.reportsUrl, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify(buildReportPayload(report, isRetry))
-                });
+                }, SUBMIT_TIMEOUT_MS);
 
                 const data = await response.json().catch(() => ({}));
                 if (!response.ok) {
@@ -1840,6 +2109,40 @@
             }
         }
         
+        // 督導的今日明細工具列：搜尋框（門市、姓名、PN、品名）
+        function renderHistoryTools() {
+            const box = document.getElementById('historyTools');
+            if (!box) return;
+            if (!currentUser || !currentUser.isAdmin) {
+                box.innerHTML = '';
+                return;
+            }
+            box.innerHTML = `<div class="admin-tools"><input type="search" id="adminSearch" placeholder="搜尋門市、姓名或 PN" aria-label="搜尋今日記錄" autocomplete="off"><button type="button" class="btn btn-secondary" id="adminShowAll">顯示全部</button></div>
+                <div class="data-time" id="adminFilterNote" style="margin-bottom:8px;"></div>`;
+            const input = document.getElementById('adminSearch');
+            input.value = adminSearchText;
+            input.addEventListener('input', () => {
+                adminSearchText = input.value.trim();
+                loadHistory();
+            });
+            document.getElementById('adminShowAll').addEventListener('click', () => {
+                adminSearchText = '';
+                adminStoreFilter = '';
+                input.value = '';
+                renderAdminSummary();
+                loadHistory();
+            });
+        }
+
+        // 點門市小計：只看該店；再點一次取消
+        function setAdminStoreFilter(store) {
+            adminStoreFilter = adminStoreFilter === store ? '' : store;
+            renderAdminSummary();
+            loadHistory();
+            const tools = document.getElementById('historyTools');
+            if (adminStoreFilter && tools && tools.scrollIntoView) tools.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }
+
         function loadHistory() {
             // 優先使用 Google Sheets 的資料（dailyReportsData）；成功讀回過就以伺服器為準，空清單也一樣
             const today = getTaipeiDateString();
@@ -1858,10 +2161,25 @@
                         name: r.userName,
                         store: r.storeName,
                         note: r.note,
+                        price: r.price,
                         reward: r.reward
                     }));
                 let html = '';
-                [...pendingDisplay, ...dailyReportsData].forEach((r, index) => {
+                // 最新的在最上面：伺服器依寫入順序回傳，所以倒過來
+                let list = [...pendingDisplay, ...dailyReportsData.slice().reverse()];
+                const filtering = currentUser && currentUser.isAdmin && (adminStoreFilter || adminSearchText);
+                if (filtering) {
+                    const keyword = adminSearchText.toUpperCase();
+                    list = list.filter(r => (!adminStoreFilter || String(r.store || '') === adminStoreFilter)
+                        && (!keyword || [r.store, r.name, r.pn, r.productName].some(v => String(v || '').toUpperCase().includes(keyword))));
+                }
+                const filterNote = document.getElementById('adminFilterNote');
+                if (filterNote) {
+                    filterNote.textContent = filtering
+                        ? `符合 ${list.length} 筆${adminStoreFilter ? `（只看 ${adminStoreFilter}）` : ''}，按「顯示全部」取消篩選`
+                        : `共 ${list.length} 筆，最新的在最上面`;
+                }
+                list.forEach((r, index) => {
                     const clock = formatClock(r.time || r.timestamp);
                     const deleteLabel = `${r.pn || ''} ${r.productName || ''}（${clock}）`;
                     const deleteBtn = currentUser ?
@@ -1873,8 +2191,8 @@
                                 <span class="pn">${escapeHtml(r.pn)} - ${escapeHtml(r.productName)}</span>
                                 <span class="time">${escapeHtml(clock)}</span>
                             </div>
-                            <div style="font-size:12px;color:#6b7280;margin:5px 0;">${escapeHtml(r.name)} | ${escapeHtml(r.store)}</div>
-                            <div style="font-size:12px;color:#6b7280;margin:5px 0;">台獎：${escapeHtml(r.reward || '-')}</div>
+                            <div style="font-size:13px;color:#4b5563;margin:5px 0;">${escapeHtml(r.name)} | ${escapeHtml(r.store)}</div>
+                            <div style="font-size:13px;color:#4b5563;margin:5px 0;">價格：${escapeHtml(hasSalePrice(r.price) ? formatMoney(r.price) : '沒有價格（不計入）')}　台獎：${escapeHtml(r.reward || '-')}</div>
                             <div style="display:flex;justify-content:space-between;align-items:center;">
                                 ${r.note && r.note !== '-' ? `<div class="note">${escapeHtml(r.note)}</div>` : '<div></div>'}
                                 ${deleteBtn}
@@ -1883,7 +2201,7 @@
                     `;
                 });
                 document.getElementById('historyList').innerHTML = html ||
-                    '<p style="text-align:center;color:#666;font-size:13px;">尚無回報記錄 No records yet</p>';
+                    `<p style="text-align:center;color:#666;font-size:13px;">${filtering ? '沒有符合的記錄' : '尚無回報記錄 No records yet'}</p>`;
                 return;
             }
             
@@ -1934,8 +2252,8 @@
                                     <span class="pn">${escapeHtml(r.productPN || r.pn || '')} - ${escapeHtml(r.productName || r.name || '')}</span>
                                     <span class="time">${escapeHtml(formatClock(r.timestamp || r.date || ''))}</span>
                                 </div>
-                                <div style="font-size:12px;color:#888;margin:5px 0;">${escapeHtml(r.userName || r.name || '')} | ${escapeHtml(r.storeName || r.store || '')}</div>
-                                <div style="font-size:12px;color:#888;margin:5px 0;">台獎：${escapeHtml(r.reward || '-')}</div>
+                                <div style="font-size:13px;color:#4b5563;margin:5px 0;">${escapeHtml(r.userName || r.name || '')} | ${escapeHtml(r.storeName || r.store || '')}</div>
+                                <div style="font-size:13px;color:#4b5563;margin:5px 0;">價格：${escapeHtml(hasSalePrice(r.price) ? formatMoney(r.price) : '沒有價格（不計入）')}　台獎：${escapeHtml(r.reward || '-')}</div>
                                 <div style="display:flex;justify-content:space-between;align-items:center;">
                                     ${r.note && r.note !== '-' ? `<div class="note">${escapeHtml(r.note)}</div>` : '<div></div>'}
                                 </div>
@@ -1953,12 +2271,78 @@
         
         // ==================== Reset Form ====================
         function resetForm() {
+            if (isRedoingReport) return;
             document.getElementById('productPN').value = '';
             document.getElementById('reportNote').value = '';
             clearSelectedProduct();
+            updateNoteCount();
+            lastSavedReport = null;
+            document.getElementById('redoBtn').style.display = 'none';
 
             document.getElementById('successResult').classList.add('hidden');
             document.getElementById('reportForm').classList.add('active');
+            renderPendingNotice();
+            // 連續回報時游標直接回到 PN 欄
+            const pnInput = document.getElementById('productPN');
+            const notice = ['dailyLoadError', 'pendingNotice', 'productsNotice']
+                .map(id => document.getElementById(id))
+                .find(el => el && el.style.display === 'block');
+            if (notice) {
+                if (notice.scrollIntoView) notice.scrollIntoView({ block: 'start' });
+            } else if (pnInput && !pnInput.disabled) {
+                pnInput.focus();
+            }
+        }
+
+        // 成功畫面「這筆有錯，刪除並重填」：刪掉剛送出的那筆，把商品和備註帶回表單，只改錯的地方
+        let isRedoingReport = false;
+        async function redoLastReport() {
+            const report = lastSavedReport;
+            if (!report || !report.id || isRedoingReport) return;
+            if (report.taipeiDate !== getTaipeiDateString()) {
+                document.getElementById('redoBtn').style.display = 'none';
+                alert('已經過了午夜，這筆不能在系統上刪除。請聯絡你的督導，並提供：日期、門市、姓名、商品 PN、哪裡錯。');
+                return;
+            }
+            const what = `${report.productPN || ''} ${report.productName || ''}`.trim();
+            if (!confirm(`要刪除剛剛這筆（${what}）嗎？\n刪除後會把商品和備註帶回表單，改好再送出。`)) return;
+            if (enforceDailyLogout()) return;
+            const btn = document.getElementById('redoBtn');
+            const continueBtn = document.getElementById('continueBtn');
+            const btnText = btn.textContent;
+            isRedoingReport = true;
+            btn.disabled = true;
+            continueBtn.disabled = true;
+            btn.textContent = '刪除中…';
+            let result;
+            try {
+                result = await requestDeleteReport(report.id, report.userName, report.storeName);
+            } finally {
+                isRedoingReport = false;
+                btn.disabled = false;
+                continueBtn.disabled = false;
+                btn.textContent = btnText;
+            }
+            if (result !== 'ok') {
+                if (result === 'gone') forgetLocalReport(report.id);
+                alert(deleteResultMessage(result));
+                loadDailySales(true);
+                return;
+            }
+            forgetLocalReport(report.id);
+            resetForm();
+            const note = report.note && report.note !== '-' ? report.note : '';
+            document.getElementById('reportNote').value = note;
+            updateNoteCount();
+            document.getElementById('productPN').value = report.productPN || '';
+            const product = productsCache.find(p => String(p.pn).toUpperCase() === String(report.productPN || '').toUpperCase());
+            if (product) {
+                selectedProduct = product;
+                showProductInfo(product);
+            }
+            searchProductsRealTime();
+            loadDailySales(true);
+            alert('已刪除，商品和備註已帶回表單。改好錯的地方再送出。');
         }
     </script>
 </body>
